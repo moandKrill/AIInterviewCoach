@@ -1,0 +1,6 @@
+echo Ты — senior SQL-разработчик. Проверь знание SQL у кандидата.
+
+Вопрос: {question}
+Ответ: {answer}
+
+Ошибки: > Prompts\sql_questions.txt

@@ -1,0 +1,35 @@
+ 1.Запуск сервера (в отдельном окне)
+Start-Process -NoNewWindow -FilePath "ollama" -ArgumentList "serve"
+Примечание: Оставьте это окно открытым во время работы проекта.
+2. Проверка работы сервера
+powershell
+Invoke-RestMethod -Uri "http://localhost:11434/api/tags" -Method Get
+Должен вернуть список загруженных моделей.
+
+3. Запуск интерактивного чата с Llama 3
+powershell
+ollama run llama3
+Для выхода: Ctrl+C
+
+4. Остановка сервера
+powershell
+Stop-Process -Name "ollama" -Force
+?? Управление моделями
+1. Список загруженных моделей
+powershell
+ollama list
+2. Загрузка новой модели (например, phi3)
+powershell
+ollama pull phi3
+3. Удаление модели
+powershell
+ollama rm llama3
+
+
+ Если порт 11434 занят
+powershell
+# Поиск процесса
+Get-NetTCPConnection -LocalPort 11434 | Select-Object OwningProcess
+
+# Принудительное освобождение порта
+Stop-Process -Id (Get-NetTCPConnection -LocalPort 11434).OwningProcess -Force
