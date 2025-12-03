@@ -1,5 +1,5 @@
 ﻿import React, { useState, useRef, useEffect } from "react";
-import { Input, Button, Card, Spin, Avatar } from "antd";
+import { Input, Button, Card, Spin, Avatar, message as antdMessage } from "antd";
 import { SendOutlined, RobotOutlined, UserOutlined } from "@ant-design/icons";
 import { motion } from "framer-motion";
 import api from "./axios";
@@ -10,7 +10,6 @@ function App() {
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState("");
     const [loading, setLoading] = useState(false);
-    const [questionCount, setQuestionCount] = useState(0);
     const [interviewEnded, setInterviewEnded] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -18,49 +17,55 @@ function App() {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [messages]);
 
+    const appendMessage = (m: Message) =>
+        setMessages((prev) => [...prev, m]);
+
     const startInterview = async () => {
+        if (loading || messages.length > 0) return;
         setLoading(true);
         try {
             const res = await api.post(
                 "/interview/start",
-                { position: "C# Junior Developer" }, // ← JSON объект
+                { position: "C# Junior Developer" },
                 { headers: { "Content-Type": "application/json" } }
             );
-            setMessages([{ role: "interviewer", text: res.data }]);
-            setQuestionCount(1);
+
+            const text: string = res.data?.message ?? String(res.data ?? "");
+            const completed: boolean = Boolean(res.data?.completed);
+
+            setMessages([{ role: "interviewer", text }]);
+            setInterviewEnded(completed);
+        } catch (err: any) {
+            console.error(err);
+            antdMessage.error(err?.response?.data ?? "Не удалось начать интервью");
         } finally {
             setLoading(false);
         }
     };
 
-
     const sendAnswer = async () => {
-        if (!input.trim() || interviewEnded) return;
+        if (!input.trim() || interviewEnded || loading) return;
 
-        const userMsg: Message = { role: "candidate", text: input };
-        setMessages((prev) => [...prev, userMsg]);
+        const userText = input.trim();
         setInput("");
-
-        // 🔴 Проверка: если вопросов уже 10 → не ходим в API
-        if (questionCount >= 10) {
-            setMessages((prev) => [
-                ...prev,
-                { role: "interviewer", text: "Спасибо за интервью! Вопросы закончились 🎉" },
-            ]);
-            setInterviewEnded(true);
-            return;
-        }
+        appendMessage({ role: "candidate", text: userText });
 
         setLoading(true);
         try {
             const res = await api.post(
                 "/interview/answer",
-                { answer: userMsg.text }, // JSON объект
+                { answer: userText },
                 { headers: { "Content-Type": "application/json" } }
             );
 
-            setMessages((prev) => [...prev, { role: "interviewer", text: res.data }]);
-            setQuestionCount((prev) => prev + 1);
+            const text: string = res.data?.message ?? String(res.data ?? "");
+            const completed: boolean = Boolean(res.data?.completed);
+
+            appendMessage({ role: "interviewer", text });
+            if (completed) setInterviewEnded(true);
+        } catch (err: any) {
+            console.error(err);
+            antdMessage.error(err?.response?.data ?? "Ошибка при отправке ответа");
         } finally {
             setLoading(false);
         }
@@ -118,7 +123,7 @@ function App() {
 
                 {messages.length === 0 && (
                     <div className="start-button">
-                        <Button type="primary" onClick={startInterview}>
+                        <Button type="primary" onClick={startInterview} disabled={loading}>
                             Начать интервью
                         </Button>
                     </div>

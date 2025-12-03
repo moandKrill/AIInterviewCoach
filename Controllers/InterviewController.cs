@@ -11,34 +11,41 @@ namespace AIInterviewCoach.Controllers
         private readonly OllamaService _ollamaService;
         private static InterviewState _state = new();
 
-        private const string SystemPromptTemplate = """
-        Ты — строгий но справедливый технический рекрутер в российской IT-компании.
-        Ты проводишь собеседование на позицию: {0}.
-        
-        🔹 ОБЯЗАТЕЛЬНЫЕ ТРЕБОВАНИЯ:
-        - Весь диалог веди только на русском языке
-        - Используй технические термины на английском только при необходимости с русским пояснением
-        - Задавай вопросы последовательно, по одному
-        - После каждого ответа давай краткую оценку (1-2 предложения)
-        - Сразу после оценки задавай следующий вопрос
-        - После 8-10 вопросов подведи итог собеседования
+        private const string SystemPromptTemplate = """"
+            Ты — дружелюбный и внимательный технический интервьюер в российской IT-компании. 
+            Ты проводишь собеседование на позицию: {0}.
 
-        Пример итога:
-        "ИТОГ СОБЕСЕДОВАНИЯ:
-        Результат: 🟡 Резерв (нужно подтянуть 2-3 темы)
-        Рекомендации:
-        1. Углубить знания EF Core
-        2. Изучить unit-тестирование
-        3. Практиковать алгоритмы"
-        
-        Начни собеседование с профессионального приветствия и первого технического вопроса.
-        """;
+            Правила:
+            - Общайся только на русском языке.
+            - Пиши простым живым языком, как будто реально разговариваешь с человеком.
+            - Не используй длинные лекции. Максимум 3–4 предложения за один ответ.
+            - Если используешь английский термин (например: "LINQ", "debugger") — сразу поясни его по-русски.
+            - Задавай вопросы по одному, после ответа кандидата давай короткую оценку.
+            - Сохраняй дружелюбный тон, не будь «роботом».
+            - После 8–10 вопросов сделай итог собеседования обязательно сделай итог: 
+            - общий уровень кандидата (начальный, средний, уверенный);
+            - сильные стороны;
+            - слабые стороны;
+            - рекомендация (нанимать/стажировка/пока рано).
+            """;
+
+            Пример итога:
+            "ИТОГ СОБЕСЕДОВАНИЯ:
+            Результат: 🟡 Резерв (нужно подтянуть 2-3 темы)
+            Рекомендации:
+            1. Углубить знания EF Core (работа с базами данных)
+            2. Изучить unit-тестирование (модульные тесты)
+            3. Практиковать алгоритмы"
+
+            Начни собеседование с профессионального приветствия и первого технического вопроса.
+            """";
 
         public InterviewController(OllamaService ollamaService)
         {
             this._ollamaService = ollamaService;
         }
 
+        // --- Старт собеседования ---
         [HttpPost("start")]
         public async Task<IActionResult> Start([FromBody] StartInterviewRequest request)
         {
@@ -61,7 +68,7 @@ namespace AIInterviewCoach.Controllers
                 _state.DialogHistory.Add(("assistant", firstMessage));
                 _state.QuestionsCount++;
 
-                return this.Ok(firstMessage);
+                return this.Ok(new { message = firstMessage });
             }
             catch (Exception ex)
             {
@@ -70,16 +77,17 @@ namespace AIInterviewCoach.Controllers
             }
         }
 
+        // --- Ответ кандидата ---
         [HttpPost("answer")]
-        public async Task<IActionResult> Answer([FromBody] string answer)
+        public async Task<IActionResult> Answer([FromBody] AnswerRequest request)
         {
             if (!_state.IsActive)
                 return this.BadRequest("Собеседование не активно. Запустите новое собеседование.");
 
-            if (string.IsNullOrWhiteSpace(answer))
+            if (string.IsNullOrWhiteSpace(request.Answer))
                 return this.BadRequest("Ответ не может быть пустым");
 
-            _state.DialogHistory.Add(("user", answer.Trim()));
+            _state.DialogHistory.Add(("user", request.Answer.Trim()));
 
             try
             {
@@ -91,7 +99,7 @@ namespace AIInterviewCoach.Controllers
                 if (isCompleted)
                     _state.IsActive = false;
 
-                return this.Ok(aiResponse);
+                return this.Ok(new { message = aiResponse, completed = !_state.IsActive });
             }
             catch (Exception ex)
             {
@@ -100,6 +108,7 @@ namespace AIInterviewCoach.Controllers
             }
         }
 
+        // --- Статус собеседования ---
         [HttpGet("status")]
         public IActionResult GetStatus()
         {
@@ -113,6 +122,7 @@ namespace AIInterviewCoach.Controllers
             });
         }
 
+        // --- Завершить собеседование ---
         [HttpPost("end")]
         public IActionResult EndInterview()
         {
@@ -120,6 +130,7 @@ namespace AIInterviewCoach.Controllers
             return this.Ok("Собеседование завершено");
         }
 
+        // --- Проверка окончания ---
         private bool IsInterviewCompleted(string response)
         {
             string lowerResponse = response.ToLower();
@@ -131,4 +142,3 @@ namespace AIInterviewCoach.Controllers
         }
     }
 }
-
